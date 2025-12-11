@@ -8,6 +8,7 @@ public class CurvaunoproyectApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(CurvaunoproyectApplication.class, args);
+		System.out.println("Aplicación iniciada correctamente.");
 	}
 
 }
