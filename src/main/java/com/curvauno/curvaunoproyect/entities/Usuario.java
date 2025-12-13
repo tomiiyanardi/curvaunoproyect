@@ -1,7 +1,9 @@
 package com.curvauno.curvaunoproyect.entities;
 
+import com.curvauno.curvaunoproyect.enums.Rol;
 import jakarta.persistence.*;
 import lombok.*;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "usuarios")
@@ -9,13 +11,17 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class Usuario extends BaseEntity { 
+public class Usuario extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(unique = true, nullable = false)
+    private String email;
+
     private String nombre;
 
-    private String apellido;
+    private String googleId; // Para login con Google
 
-    @Column(unique = true)
-    private String email;
+    @Enumerated(EnumType.STRING)
+    private Rol rol;
+
+    private LocalDateTime fechaRegistro;
 }

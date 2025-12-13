@@ -44,8 +44,9 @@ public abstract class BaseControllerImpl<E extends BaseEntity, S extends BaseSer
     public ResponseEntity<?> save(@RequestBody E entity) {
         try {
             return ResponseEntity.status(HttpStatus.OK).body(servicio.save(entity));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"Error. Por favor intente más tarde.\"}");
+        } catch(Exception e) {
+            e.printStackTrace(); // Esto imprime el error rojo en la consola de VS Code/IntelliJ
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("ERROR REAL: " + e.getMessage());
         }
     }
 
