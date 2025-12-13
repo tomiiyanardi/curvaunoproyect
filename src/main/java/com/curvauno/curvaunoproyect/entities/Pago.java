@@ -1,5 +1,6 @@
 package com.curvauno.curvaunoproyect.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
@@ -20,5 +21,6 @@ public class Pago extends BaseEntity {
 
     // Un pago pertenece a una reserva
     @OneToOne(mappedBy = "pago")
+    @JsonIgnore
     private Reserva reserva;
 }

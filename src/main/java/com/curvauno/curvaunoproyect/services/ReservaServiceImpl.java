@@ -60,7 +60,7 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
                             long minutosPasados = ChronoUnit.MINUTES.between(fechaCreacion, LocalDateTime.now());
 
-                            if (minutosPasados >= 1) {
+                            if (minutosPasados >= 5) {
                                 continue;
                             }
                         }
