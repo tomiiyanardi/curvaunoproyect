@@ -13,6 +13,7 @@ import java.time.LocalDateTime; // Recomendado usar LocalDateTime en lugar de Da
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@Data
 public class BaseEntity implements Serializable {
 
     @Id
