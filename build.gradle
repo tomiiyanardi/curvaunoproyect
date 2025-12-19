@@ -1,12 +1,13 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '4.0.0'
-	id 'io.spring.dependency-management' version '1.1.7'
+	// CORREGIDO: Usamos la versión estable más reciente (3.4.0) en lugar de la 4.0.0
+	id 'org.springframework.boot' version '3.4.0'
+	id 'io.spring.dependency-management' version '1.1.6'
 }
 
 group = 'com.curvauno'
 version = '0.0.1-SNAPSHOT'
-description = '-.-'
+description = 'Backend para Curva Uno - Sistema de Reservas'
 
 java {
 	toolchain {
@@ -25,21 +26,34 @@ repositories {
 }
 
 dependencies {
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	// Spring Boot Web (Tomcat incluido)
+	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-	compileOnly 'org.projectlombok:lombok'
-	runtimeOnly 'org.postgresql:postgresql'
-	runtimeOnly 'org.postgresql:postgresql'
-	annotationProcessor 'org.projectlombok:lombok'
-	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
-	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-	implementation 'com.mercadopago:sdk-java:2.1.7'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+
+	// Base de Datos
+	runtimeOnly 'org.postgresql:postgresql'
+
+	// --- MERCADO PAGO (CON CORRECCIÓN DE CONFLICTO) ---
+	implementation('com.mercadopago:sdk-java:2.1.7') {
+		// Excluimos la librería vieja que causa el choque con Guava
+		exclude group: 'com.google.collections', module: 'google-collections'
+		// Excluimos plugins de maven que traen basura innecesaria
+		exclude group: 'org.apache.maven.plugins'
+	}
+
+	// JWT
 	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+
+	// Lombok
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+
+	// Tests
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
