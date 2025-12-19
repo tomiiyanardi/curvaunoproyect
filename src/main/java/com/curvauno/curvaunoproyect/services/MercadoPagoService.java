@@ -10,7 +10,6 @@ import com.mercadopago.resources.preference.Preference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,16 +19,22 @@ public class MercadoPagoService {
     @Value("${mp.access.token}")
     private String accessToken;
 
-    @Value("${mp.redirect.url}")
-    private String redirectUrl;
+    @Value("${mp.webhook.url}")
+    private String webhookUrl; // Ej: https://xxxx.ngrok.../api/pagos/webhook
 
     public String crearPreferencia(Reserva reserva) {
         try {
             MercadoPagoConfig.setAccessToken(accessToken);
 
-            // ... (Toda la parte de PreferenceItemRequest y BackUrls igual que antes) ...
-            // Asegúrate de que este código intermedio siga ahí
+            // 1. ESTRATEGIA PUENTE:
+            // Usamos la URL de Ngrok (webhookUrl) pero cambiamos el final.
+            // De ".../webhook" pasamos a ".../success" para apuntar al nuevo método del controller.
+            // Al ser HTTPS (Ngrok), Mercado Pago permite el auto-retorno.
+            String urlPuente = webhookUrl.replace("/webhook", "/success");
 
+            System.out.println("DEBUG: URL Puente (Ngrok): " + urlPuente);
+
+            // 2. ITEM A COBRAR
             PreferenceItemRequest itemRequest = PreferenceItemRequest.builder()
                     .title("Seña Reserva Simulador")
                     .quantity(1)
@@ -40,30 +45,29 @@ public class MercadoPagoService {
             List<PreferenceItemRequest> items = new ArrayList<>();
             items.add(itemRequest);
 
+            // 3. BACK URLS
+            // Configuramos todas para que vayan al puente
             PreferenceBackUrlsRequest backUrls = PreferenceBackUrlsRequest.builder()
-                    .success(redirectUrl + "/success")
-                    .pending(redirectUrl + "/pending")
-                    .failure(redirectUrl + "/failure")
+                    .success(urlPuente)
+                    .pending(urlPuente)
+                    .failure(urlPuente)
                     .build();
 
+            // 4. PREFERENCIA COMPLETA
             PreferenceRequest preferenceRequest = PreferenceRequest.builder()
                     .items(items)
                     .backUrls(backUrls)
-                    .autoReturn("approved")
+                    .autoReturn("approved")      // <--- AHORA SÍ: Descomentado y funcionando
+                    .notificationUrl(webhookUrl)
                     .externalReference(reserva.getId().toString())
                     .build();
 
             PreferenceClient client = new PreferenceClient();
             Preference preference = client.create(preferenceRequest);
 
+            System.out.println(">>> LINK CREADO: " + preference.getInitPoint());
             return preference.getInitPoint();
 
-        } catch (com.mercadopago.exceptions.MPApiException apiException) {
-            // AQUÍ ESTÁ LA CLAVE: Imprimimos la respuesta completa de MP
-            System.out.println("-------------- ERROR MERCADO PAGO API --------------");
-            System.out.println(apiException.getApiResponse().getContent());
-            System.out.println("----------------------------------------------------");
-            return null;
         } catch (Exception e) {
             e.printStackTrace();
             return null;
