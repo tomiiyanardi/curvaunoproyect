@@ -56,6 +56,13 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// ... resto del archivo arriba ...
+
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// AGREGA ESTO AL FINAL:
+bootJar {
+	archiveFileName = 'app.jar'
 }
