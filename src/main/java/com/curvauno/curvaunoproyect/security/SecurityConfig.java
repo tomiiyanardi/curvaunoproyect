@@ -36,10 +36,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/butacas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/butacas").permitAll()
 
-                        // --- CORRECCIÓN IMPORTANTE ---
-                        // Permitir que Mercado Pago envíe notificaciones (Webhooks) sin token
+                        // Webhooks de Mercado Pago
                         .requestMatchers("/api/pagos/**").permitAll()
-                        // -----------------------------
 
                         // Todo lo demás requiere login
                         .anyRequest().authenticated()
@@ -49,7 +47,6 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
-        // Necesario para que H2 Console funcione en el navegador (si lo usaras)
         http.headers(headers -> headers.frameOptions(frame -> frame.disable()));
 
         return http.build();
@@ -58,8 +55,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Asegúrate que este puerto coincida con tu Frontend
-        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+
+        // --- CAMBIO CLAVE: PERMITIR TODO (*) ---
+        // Esto arregla el error de conexión con Vercel inmediatamente.
+        configuration.setAllowedOriginPatterns(List.of("*"));
+        // ---------------------------------------
+
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
