@@ -62,12 +62,12 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
-// AGREGA ESTO AL FINAL:
+// ESTO ES OBLIGATORIO PARA RAILWAY:
 bootJar {
 	archiveFileName = 'app.jar'
 }
 
-// Desactivamos la generación del jar "vacío" para que solo exista el bueno
+// Desactivamos el jar "plano" para evitar confusiones
 jar {
 	enabled = false
 }
