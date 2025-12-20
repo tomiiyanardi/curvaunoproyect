@@ -9,7 +9,6 @@ import io.jsonwebtoken.security.Keys;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
@@ -22,9 +21,9 @@ public class JwtService {
     @Value("${jwt.expiration}")
     private long jwtExpiration;
 
-    // CLAVE SECRETA: En producción esto iría en application.properties.
-    // Es la "firma" del dueño del boliche. Si alguien la cambia, la pulsera es falsa.
-    private static final String SECRET_KEY = "15beee058768440d6142dcf928a38ccb866d6b34b8c6802aa1944eddec400dce";
+    // CORREGIDO: Ahora leemos la clave secreta desde application.properties (que a su vez lee de Railway)
+    @Value("${jwt.secret}")
+    private String secretKey;
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -73,7 +72,8 @@ public class JwtService {
     }
 
     private Key getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
+        // CORREGIDO: Usamos la variable inyectada 'secretKey' en lugar de la constante estática
+        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 }
