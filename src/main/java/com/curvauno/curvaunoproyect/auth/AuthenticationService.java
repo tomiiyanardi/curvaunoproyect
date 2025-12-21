@@ -5,14 +5,13 @@ import com.curvauno.curvaunoproyect.enums.Rol;
 import com.curvauno.curvaunoproyect.repositories.UsuarioRepository;
 import com.curvauno.curvaunoproyect.security.JwtService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value; // <--- Importante para leer el ID de Google
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-// --- IMPORTS PARA GOOGLE ---
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
@@ -32,16 +31,12 @@ public class AuthenticationService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
 
-    // Leemos el Client ID desde application.properties (que a su vez lo lee de Railway/Vercel)
     @Value("${google.client.id}")
     private String googleClientId;
 
-    // REGEX ESTRICTO PARA GMAIL
     private static final String GMAIL_PATTERN = "^[A-Za-z0-9+_.-]+@gmail\\.com$";
 
-    // --------------------------------------------------------------------------------
-    // 1. REGISTRO NORMAL (EMAIL/PASS)
-    // --------------------------------------------------------------------------------
+    // 1. REGISTRO NORMAL
     public AuthenticationResponse register(RegisterRequest request) {
         validarDatosRegistro(request);
 
@@ -58,15 +53,15 @@ public class AuthenticationService {
                 .googleId(null)
                 .build();
 
-        repository.save(user);
+        // Usamos saveAndFlush para asegurar que el ID esté disponible YA
+        user = repository.saveAndFlush(user);
+
         var jwtToken = jwtService.generateToken(user);
 
         return construirRespuesta(user, jwtToken);
     }
 
-    // --------------------------------------------------------------------------------
-    // 2. LOGIN NORMAL (EMAIL/PASS)
-    // --------------------------------------------------------------------------------
+    // 2. LOGIN NORMAL
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         try {
             authenticationManager.authenticate(
@@ -84,56 +79,63 @@ public class AuthenticationService {
         return construirRespuesta(user, jwtToken);
     }
 
-    // --------------------------------------------------------------------------------
-    // 3. LOGIN CON GOOGLE (NUEVO)
-    // --------------------------------------------------------------------------------
+    // 3. LOGIN CON GOOGLE (CORREGIDO)
     public AuthenticationResponse loginConGoogle(GoogleLoginRequest request) {
         try {
-            // A. Configurar el verificador con las librerías de Google
             GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), new GsonFactory())
                     .setAudience(Collections.singletonList(googleClientId))
                     .build();
 
-            // B. Verificar el token que envió el Frontend
             GoogleIdToken idToken = verifier.verify(request.getToken());
 
             if (idToken != null) {
                 GoogleIdToken.Payload payload = idToken.getPayload();
-
                 String email = payload.getEmail();
-                String name = (String) payload.get("name");
 
-                // C. Buscar si el usuario ya existe, si no, lo creamos (Registro Automático)
+                // CORRECCIÓN 1: Obtención robusta del nombre
+                String name = (String) payload.get("name");
+                if (name == null || name.isEmpty()) {
+                    name = (String) payload.get("given_name");
+                }
+                if (name == null || name.isEmpty()) {
+                    // Si Google no manda nombre, usamos lo que está antes del @
+                    name = email.split("@")[0];
+                }
+
+                String finalName = name; // Variable efectivamente final para el lambda
+
                 Usuario user = repository.findByEmail(email).orElseGet(() -> {
+                    // Si no existe, lo creamos
                     Usuario nuevo = Usuario.builder()
-                            .nombre(name)
+                            .nombre(finalName)
                             .email(email)
-                            // Generamos una contraseña segura aleatoria (ya que entra por Google)
                             .password(passwordEncoder.encode("GOOGLE_AUTH_" + UUID.randomUUID()))
                             .rol(Rol.PILOTO)
                             .fechaRegistro(LocalDateTime.now())
-                            .googleId("SI") // Marcamos que viene de Google
+                            .googleId("SI")
                             .build();
-                    return repository.save(nuevo);
+                    // CORRECCIÓN 2: saveAndFlush devuelve la entidad CON EL ID generado
+                    return repository.saveAndFlush(nuevo);
                 });
 
-                // D. Generamos el Token JWT propio de Curva Uno
+                // Si el usuario existía pero venía sin nombre (casos raros antiguos), lo actualizamos
+                if (user.getNombre() == null || user.getNombre().equals("Unknown")) {
+                    user.setNombre(finalName);
+                    user = repository.saveAndFlush(user);
+                }
+
                 var jwtToken = jwtService.generateToken(user);
 
                 return construirRespuesta(user, jwtToken);
 
             } else {
-                throw new RuntimeException("Token de Google inválido o expirado.");
+                throw new RuntimeException("Token de Google inválido.");
             }
         } catch (Exception e) {
             e.printStackTrace();
-            throw new RuntimeException("Error en autenticación con Google: " + e.getMessage());
+            throw new RuntimeException("Error Google: " + e.getMessage());
         }
     }
-
-    // --------------------------------------------------------------------------------
-    // MÉTODOS AUXILIARES
-    // --------------------------------------------------------------------------------
 
     private void validarDatosRegistro(RegisterRequest req) {
         if (req.getNombre() == null || req.getNombre().trim().length() < 3) {
@@ -147,12 +149,12 @@ public class AuthenticationService {
         }
     }
 
-    // Método helper para no repetir código de respuesta
+    // CORRECCIÓN 3: Aseguramos que el ID vaya en la respuesta
     private AuthenticationResponse construirRespuesta(Usuario user, String jwtToken) {
         return AuthenticationResponse.builder()
                 .token(jwtToken)
                 .usuario(UsuarioDTO.builder()
-                        .id(user.getId())
+                        .id(user.getId()) // <--- ESTO ES VITAL
                         .nombre(user.getNombre())
                         .email(user.getEmail())
                         .rol(user.getRol())
