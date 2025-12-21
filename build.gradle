@@ -1,6 +1,5 @@
 plugins {
 	id 'java'
-	// CORREGIDO: Usamos la versión estable más reciente (3.4.0) en lugar de la 4.0.0
 	id 'org.springframework.boot' version '3.4.0'
 	id 'io.spring.dependency-management' version '1.1.6'
 }
@@ -34,13 +33,14 @@ dependencies {
 	// Base de Datos
 	runtimeOnly 'org.postgresql:postgresql'
 
-	// --- MERCADO PAGO (CON CORRECCIÓN DE CONFLICTO) ---
+	// --- MERCADO PAGO ---
 	implementation('com.mercadopago:sdk-java:2.1.7') {
-		// Excluimos la librería vieja que causa el choque con Guava
 		exclude group: 'com.google.collections', module: 'google-collections'
-		// Excluimos plugins de maven que traen basura innecesaria
 		exclude group: 'org.apache.maven.plugins'
 	}
+
+	// --- SOLUCIÓN AL ERROR DE STRINGUTILS ---
+	implementation 'commons-lang:commons-lang:2.6'
 
 	// JWT
 	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
@@ -55,8 +55,6 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-
-// ... resto del archivo arriba ...
 
 tasks.named('test') {
 	useJUnitPlatform()
