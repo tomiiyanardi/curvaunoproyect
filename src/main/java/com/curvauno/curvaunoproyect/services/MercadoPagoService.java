@@ -20,21 +20,17 @@ public class MercadoPagoService {
     private String accessToken;
 
     @Value("${mp.webhook.url}")
-    private String webhookUrl; // Ej: https://xxxx.ngrok.../api/pagos/webhook
+    private String webhookUrl;
+
+    // URL de tu Frontend en producción (Vercel)
+    // Apuntamos a /reservar para que el useEffect de React detecte el pago y muestre el modal.
+    private static final String URL_FRONTEND_EXITO = "https://curva-uno-front.vercel.app/reservar";
 
     public String crearPreferencia(Reserva reserva) {
         try {
             MercadoPagoConfig.setAccessToken(accessToken);
 
-            // 1. ESTRATEGIA PUENTE:
-            // Usamos la URL de Ngrok (webhookUrl) pero cambiamos el final.
-            // De ".../webhook" pasamos a ".../success" para apuntar al nuevo método del controller.
-            // Al ser HTTPS (Ngrok), Mercado Pago permite el auto-retorno.
-            String urlPuente = webhookUrl.replace("/webhook", "/success");
-
-            System.out.println("DEBUG: URL Puente (Ngrok): " + urlPuente);
-
-            // 2. ITEM A COBRAR
+            // 1. ITEM A COBRAR
             PreferenceItemRequest itemRequest = PreferenceItemRequest.builder()
                     .title("Seña Reserva Simulador")
                     .quantity(1)
@@ -45,27 +41,26 @@ public class MercadoPagoService {
             List<PreferenceItemRequest> items = new ArrayList<>();
             items.add(itemRequest);
 
-            // 3. BACK URLS
-            // Configuramos todas para que vayan al puente
+            // 2. BACK URLS (A DÓNDE VUELVE EL USUARIO)
+            // Configuramos para que vuelva directo al Frontend
             PreferenceBackUrlsRequest backUrls = PreferenceBackUrlsRequest.builder()
-                    .success(urlPuente)
-                    .pending(urlPuente)
-                    .failure(urlPuente)
+                    .success(URL_FRONTEND_EXITO)
+                    .pending(URL_FRONTEND_EXITO)
+                    .failure(URL_FRONTEND_EXITO)
                     .build();
 
-            // 4. PREFERENCIA COMPLETA
+            // 3. PREFERENCIA COMPLETA
             PreferenceRequest preferenceRequest = PreferenceRequest.builder()
                     .items(items)
                     .backUrls(backUrls)
-                    .autoReturn("approved")      // <--- AHORA SÍ: Descomentado y funcionando
-                    .notificationUrl(webhookUrl)
+                    .autoReturn("approved")      // IMPORTANTE: Redirige automáticamente sin esperar 5s
+                    .notificationUrl(webhookUrl) // El webhook sigue avisando al backend en segundo plano
                     .externalReference(reserva.getId().toString())
                     .build();
 
             PreferenceClient client = new PreferenceClient();
             Preference preference = client.create(preferenceRequest);
 
-            System.out.println(">>> LINK CREADO: " + preference.getInitPoint());
             return preference.getInitPoint();
 
         } catch (Exception e) {
