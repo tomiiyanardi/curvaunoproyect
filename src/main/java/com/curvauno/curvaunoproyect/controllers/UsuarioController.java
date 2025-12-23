@@ -2,7 +2,8 @@ package com.curvauno.curvaunoproyect.controllers;
 
 import com.curvauno.curvaunoproyect.entities.Usuario;
 import com.curvauno.curvaunoproyect.services.UsuarioServiceImpl;
-import org.springframework.beans.factory.annotation.Autowired; // Importante
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,49 +16,52 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
     @Autowired
     private UsuarioServiceImpl usuarioService;
 
+    // --- EDITAR USUARIO (ROL, NOMBRE, EMAIL) ---
     @Override
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Usuario usuarioActualizado) {
         try {
-            // Usamos 'usuarioService' en lugar de 'service'
             Usuario usuarioExistente = usuarioService.findById(id);
-
             if (usuarioExistente == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Usuario no encontrado");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("{\"error\":\"Usuario no encontrado\"}");
             }
 
-            // 1. Actualizamos datos básicos
+            // Actualizamos datos básicos
             usuarioExistente.setNombre(usuarioActualizado.getNombre());
             usuarioExistente.setEmail(usuarioActualizado.getEmail());
 
-            // 2. Actualizamos el ROL (Lo que el Admin necesita cambiar)
+            // Actualizamos Rol
             if (usuarioActualizado.getRol() != null) {
                 usuarioExistente.setRol(usuarioActualizado.getRol());
             }
 
-            // 3. LA CLAVE: NO tocamos la contraseña si viene nula
-            // Si el front manda password (raro en este caso), la actualizamos.
-            // Si no, dejamos la que ya estaba en la BD.
-            if (usuarioActualizado.getPassword() != null && !usuarioActualizado.getPassword().isEmpty()) {
-                usuarioExistente.setPassword(usuarioActualizado.getPassword());
-            }
-            // Si es null, simplemente no hacemos setPassword, manteniendo la vieja.
+            // NO tocamos la contraseña (se mantiene la vieja)
 
             return ResponseEntity.status(HttpStatus.OK).body(usuarioService.update(id, usuarioExistente));
 
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"Error al actualizar usuario: " + e.getMessage() + "\"}");
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"Error al actualizar: " + e.getMessage() + "\"}");
         }
     }
 
-    // 2. MÉTODO PERSONALIZADO PARA BORRAR (DELETE)
+    // --- ELIMINAR USUARIO ---
     @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         try {
+            // Intentamos borrar
             return ResponseEntity.status(HttpStatus.NO_CONTENT).body(usuarioService.delete(id));
+
+        } catch (DataIntegrityViolationException e) {
+            // Este error salta si el usuario tiene Reservas asociadas (Foreign Key)
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("{\"error\":\"No se puede eliminar: El usuario tiene reservas o historial asociado.\"}");
+
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"Error al eliminar usuario.\"}");
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("{\"error\":\"Error al eliminar usuario: " + e.getMessage() + "\"}");
         }
     }
 }
