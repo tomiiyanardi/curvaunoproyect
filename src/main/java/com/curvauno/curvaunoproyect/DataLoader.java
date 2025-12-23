@@ -5,7 +5,7 @@ import com.curvauno.curvaunoproyect.enums.Rol;
 import com.curvauno.curvaunoproyect.repositories.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.security.crypto.password.PasswordEncoder; // <--- El import ahora se usará
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -18,7 +18,9 @@ public class DataLoader implements CommandLineRunner {
     @Autowired private ButacaRepository butacaRepository;
     @Autowired private ConfiguracionRepository configuracionRepository;
 
-    // --- TE FALTABA ESTA LÍNEA ---
+    // --- AGREGAMOS EL REPOSITORIO DE HORARIOS SEMANALES ---
+    @Autowired private HorarioDiaRepository horarioDiaRepository;
+
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Override
@@ -33,7 +35,7 @@ public class DataLoader implements CommandLineRunner {
             configuracionRepository.save(config);
         }
 
-        // 2. Crear un Simulador
+        // 2. Crear un Simulador (Entidad Padre si la usas)
         Simulador sim1 = new Simulador();
         if (simuladorRepository.count() == 0) {
             sim1.setNombre("Simulador F1 - Red Bull");
@@ -44,7 +46,6 @@ public class DataLoader implements CommandLineRunner {
         // 3. Crear LAS 6 BUTACAS
         if (butacaRepository.count() == 0) {
             System.out.println("Creando 6 simuladores...");
-
             for (int i = 1; i <= 6; i++) {
                 Butaca b = new Butaca();
                 b.setNombre("Simulador " + i);
@@ -60,6 +61,7 @@ public class DataLoader implements CommandLineRunner {
             usuario.setEmail("juan@test.com");
             usuario.setRol(Rol.PILOTO);
             usuario.setGoogleId("12345");
+            usuario.setPassword(passwordEncoder.encode("123456")); // Pass genérica por si acaso
             usuarioRepository.save(usuario);
         }
 
@@ -68,13 +70,46 @@ public class DataLoader implements CommandLineRunner {
             Usuario admin = new Usuario();
             admin.setNombre("Admin Principal");
             admin.setEmail("admin@curvauno.com");
-
-            // AHORA SÍ FUNCIONARÁ PORQUE LA VARIABLE YA EXISTE
-            admin.setPassword(passwordEncoder.encode("admin123"));
-
+            admin.setPassword(passwordEncoder.encode("tito123"));
             admin.setRol(Rol.ADMIN);
             usuarioRepository.save(admin);
-            System.out.println(">>> USUARIO ADMIN CREADO: admin@curvauno.com / admin123");
+            System.out.println(">>> USUARIO ADMIN CREADO: admin@curvauno.com");
+        }
+
+        // 6. CREAR HORARIOS SEMANALES (Si no existen)
+        if (horarioDiaRepository.count() == 0) {
+            String[] dias = {"LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO"};
+
+            for (int i = 0; i < dias.length; i++) {
+                HorarioDia h = new HorarioDia();
+                h.setDiaSemana(dias[i]);
+                int diaNumero = i + 1;
+                h.setDiaNumero(diaNumero);
+
+                if (diaNumero == 1) {
+                    h.setAbierto(false);
+                    h.setHoraApertura("00:00");
+                    h.setHoraCierre("00:00");
+                }
+                else if (diaNumero >= 2 && diaNumero <= 4) {
+                    h.setAbierto(true);
+                    h.setHoraApertura("19:00");
+                    h.setHoraCierre("23:00");
+                }
+                else if (diaNumero >= 5 && diaNumero <= 6) {
+                    h.setAbierto(true);
+                    h.setHoraApertura("18:00");
+                    h.setHoraCierre("00:00");
+                }
+                else if (diaNumero == 7) {
+                    h.setAbierto(true);
+                    h.setHoraApertura("16:00");
+                    h.setHoraCierre("23:00");
+                }
+
+                horarioDiaRepository.save(h);
+            }
+            System.out.println(">>> HORARIOS SEMANALES INICIALIZADOS CORRECTAMENTE");
         }
 
         System.out.println("--- DATOS CARGADOS EXITOSAMENTE ---");
