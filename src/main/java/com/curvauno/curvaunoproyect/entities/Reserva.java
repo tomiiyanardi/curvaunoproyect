@@ -24,7 +24,11 @@ public class Reserva extends BaseEntity {
     private BigDecimal precioTotalPactado;
     private BigDecimal montoSeniaPactado;
 
-    private String preferenciaMpId; // ID de preferencia de MP
+    private String preferenciaMpId;
+
+    // --- NUEVO CAMPO: Bandera de reprogramación ---
+    @Column(columnDefinition = "boolean default false")
+    private boolean reprogramada = false;
 
     @Enumerated(EnumType.STRING)
     private TipoReserva tipo;
@@ -42,11 +46,10 @@ public class Reserva extends BaseEntity {
     @JoinColumn(name = "fk_pago", referencedColumnName = "id")
     private Pago pago;
 
-    // Una reserva tiene muchos detalles (muchas butacas reservadas)
     @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetalleReserva> detalles = new ArrayList<>();
 
-    @Transient // Importante: Dice "Esto no se guarda en la base de datos, es solo para mostrar"
+    @Transient
     private String urlPago;
 
     public void setDetalles(List<DetalleReserva> detalles) {
