@@ -70,7 +70,7 @@ public class DataLoader implements CommandLineRunner {
             Usuario admin = new Usuario();
             admin.setNombre("Admin Principal");
             admin.setEmail("admin@curvauno.com");
-            admin.setPassword(passwordEncoder.encode("tito123"));
+            admin.setPassword(passwordEncoder.encode("admin123"));
             admin.setRol(Rol.ADMIN);
             usuarioRepository.save(admin);
             System.out.println(">>> USUARIO ADMIN CREADO: admin@curvauno.com");
