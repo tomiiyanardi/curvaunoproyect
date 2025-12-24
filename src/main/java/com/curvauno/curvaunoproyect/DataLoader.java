@@ -4,6 +4,7 @@ import com.curvauno.curvaunoproyect.entities.*;
 import com.curvauno.curvaunoproyect.enums.Rol;
 import com.curvauno.curvaunoproyect.repositories.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -14,38 +15,32 @@ import java.math.BigDecimal;
 public class DataLoader implements CommandLineRunner {
 
     @Autowired private UsuarioRepository usuarioRepository;
-    @Autowired private SimuladorRepository simuladorRepository;
     @Autowired private ButacaRepository butacaRepository;
     @Autowired private ConfiguracionRepository configuracionRepository;
-
-    // --- AGREGAMOS EL REPOSITORIO DE HORARIOS SEMANALES ---
     @Autowired private HorarioDiaRepository horarioDiaRepository;
-
     @Autowired private PasswordEncoder passwordEncoder;
+
+    // Lee la variable de entorno de Railway. Si no existe, usa "admin123" por seguridad en local.
+    @Value("${ADMIN_PASSWORD:admin123}")
+    private String adminPassword;
 
     @Override
     public void run(String... args) throws Exception {
-        System.out.println("--- CARGANDO DATOS DE PRUEBA ---");
+        System.out.println("--- INICIANDO CARGA DE DATOS MAESTROS ---");
 
-        // 1. Crear Configuración Base
+        // 1. CONFIGURACIÓN INICIAL (Precios)
         if (configuracionRepository.count() == 0) {
             Configuracion config = new Configuracion();
             config.setPrecioPorHoraBase(new BigDecimal("5000.00"));
             config.setMontoSeniaPorButaca(new BigDecimal("2000.00"));
             configuracionRepository.save(config);
+            System.out.println(">>> Configuración inicial creada.");
         }
 
-        // 2. Crear un Simulador (Entidad Padre si la usas)
-        Simulador sim1 = new Simulador();
-        if (simuladorRepository.count() == 0) {
-            sim1.setNombre("Simulador F1 - Red Bull");
-            sim1.setDescripcion("Simulador con movimiento 3 ejes");
-            sim1 = simuladorRepository.save(sim1);
-        }
-
-        // 3. Crear LAS 6 BUTACAS
+        // 2. INVENTARIO (Las 6 Butacas)
+        // Esto SÍ debe estar, porque si no hay butacas, nadie puede reservar.
         if (butacaRepository.count() == 0) {
-            System.out.println("Creando 6 simuladores...");
+            System.out.println(">>> Creando flota de 6 simuladores...");
             for (int i = 1; i <= 6; i++) {
                 Butaca b = new Butaca();
                 b.setNombre("Simulador " + i);
@@ -54,54 +49,53 @@ public class DataLoader implements CommandLineRunner {
             }
         }
 
-        // 4. Crear un Usuario (Piloto)
-        if (usuarioRepository.count() == 0) {
-            Usuario usuario = new Usuario();
-            usuario.setNombre("Juan Piloto");
-            usuario.setEmail("juan@test.com");
-            usuario.setRol(Rol.PILOTO);
-            usuario.setGoogleId("12345");
-            usuario.setPassword(passwordEncoder.encode("123456")); // Pass genérica por si acaso
-            usuarioRepository.save(usuario);
-        }
+        // 3. USUARIO ADMIN (Seguro)
+        // Buscamos si ya existe
+        Usuario admin = usuarioRepository.findByEmail("admin@curvauno.com").orElse(null);
 
-        // 5. Usuario ADMIN
-        if (usuarioRepository.findByEmail("admin@curvauno.com").isEmpty()) {
-            Usuario admin = new Usuario();
-            admin.setNombre("Admin Principal");
+        if (admin == null) {
+            // Si no existe, lo creamos
+            admin = new Usuario();
+            admin.setNombre("Administrador");
             admin.setEmail("admin@curvauno.com");
-            admin.setPassword(passwordEncoder.encode("admin123"));
             admin.setRol(Rol.ADMIN);
+            admin.setPassword(passwordEncoder.encode(adminPassword)); // Pass desde Variable de Entorno
             usuarioRepository.save(admin);
-            System.out.println(">>> USUARIO ADMIN CREADO: admin@curvauno.com");
+            System.out.println(">>> ADMIN CREADO con password segura.");
+        } else {
+            // Si ya existe, actualizamos la password (por si la cambiaste en Railway)
+            admin.setPassword(passwordEncoder.encode(adminPassword));
+            usuarioRepository.save(admin);
+            System.out.println(">>> ADMIN DETECTADO: Contraseña sincronizada con variable de entorno.");
         }
 
-        // 6. CREAR HORARIOS SEMANALES (Si no existen)
+        // 4. HORARIOS SEMANALES (Calendario base)
         if (horarioDiaRepository.count() == 0) {
             String[] dias = {"LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO"};
 
             for (int i = 0; i < dias.length; i++) {
                 HorarioDia h = new HorarioDia();
                 h.setDiaSemana(dias[i]);
-                int diaNumero = i + 1;
+                int diaNumero = i + 1; // 1=Lunes, 7=Domingo
                 h.setDiaNumero(diaNumero);
 
-                if (diaNumero == 1) {
+                // Configuración por defecto (Luego editable desde el Panel Admin)
+                if (diaNumero == 1) { // Lunes cerrado
                     h.setAbierto(false);
                     h.setHoraApertura("00:00");
                     h.setHoraCierre("00:00");
                 }
-                else if (diaNumero >= 2 && diaNumero <= 4) {
+                else if (diaNumero >= 2 && diaNumero <= 4) { // Mar-Jue
                     h.setAbierto(true);
                     h.setHoraApertura("19:00");
                     h.setHoraCierre("23:00");
                 }
-                else if (diaNumero >= 5 && diaNumero <= 6) {
+                else if (diaNumero >= 5 && diaNumero <= 6) { // Vie-Sab
                     h.setAbierto(true);
                     h.setHoraApertura("18:00");
                     h.setHoraCierre("00:00");
                 }
-                else if (diaNumero == 7) {
+                else if (diaNumero == 7) { // Domingo
                     h.setAbierto(true);
                     h.setHoraApertura("16:00");
                     h.setHoraCierre("23:00");
@@ -109,9 +103,9 @@ public class DataLoader implements CommandLineRunner {
 
                 horarioDiaRepository.save(h);
             }
-            System.out.println(">>> HORARIOS SEMANALES INICIALIZADOS CORRECTAMENTE");
+            System.out.println(">>> CALENDARIO SEMANAL INICIALIZADO");
         }
 
-        System.out.println("--- DATOS CARGADOS EXITOSAMENTE ---");
+        System.out.println("--- SISTEMA LISTO PARA PRODUCCIÓN ---");
     }
 }
