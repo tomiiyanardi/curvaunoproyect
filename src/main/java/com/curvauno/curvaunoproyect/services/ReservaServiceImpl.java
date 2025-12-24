@@ -145,7 +145,7 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
     @Override
     public List<Reserva> obtenerReservasPorUsuario(Long idUsuario) {
-        return reservaRepository.findByUsuarioIdOrderByFechaTurnoInicioDesc(idUsuario);
+        return reservaRepository.findByUsuario_IdOrderByFechaTurnoInicioDesc(idUsuario);
     }
 
     @Override
@@ -153,11 +153,6 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
     public Reserva reprogramarReserva(Long idReserva, Long idUsuario, LocalDateTime nuevaFecha, List<Long> nuevasButacasIds) {
         Reserva reserva = reservaRepository.findById(idReserva)
                 .orElseThrow(() -> new RuntimeException("Reserva no encontrada"));
-
-        // 1. Validaciones básicas
-        // Nota: Permitimos que el Admin pase aunque el ID no coincida (controlado en Controller)
-        // Si queremos estricto para usuario normal:
-        // if (!reserva.getUsuario().getId().equals(idUsuario)) { ... }
 
         if (reserva.getFechaTurnoInicio().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("No se pueden modificar reservas pasadas");

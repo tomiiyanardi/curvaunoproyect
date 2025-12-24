@@ -10,11 +10,17 @@ import java.util.List;
 @Repository
 public interface ReservaRepository extends BaseRepository<Reserva, Long> {
 
-    // Método existente para disponibilidad
+    // Método existente para disponibilidad (verificar choques)
     List<Reserva> findByDetalles_Butaca_IdAndEstadoNot(Long butacaId, EstadoReserva estado);
 
-    // Busca por el ID del objeto 'usuario' dentro de Reserva y ordena por fecha
-    List<Reserva> findByUsuarioIdOrderByFechaTurnoInicioDesc(Long usuarioId);
+    // --- CORRECCIÓN AQUÍ ---
+    // Agregamos el guion bajo "_" entre Usuario e Id (findByUsuario_Id...)
+    // Esto fuerza a JPA a buscar dentro del objeto Usuario.
+    List<Reserva> findByUsuario_IdOrderByFechaTurnoInicioDesc(Long usuarioId);
 
+    // Para el panel de admin (filtro por fechas)
     List<Reserva> findByFechaTurnoInicioBetweenOrderByFechaTurnoInicioAsc(LocalDateTime start, LocalDateTime end);
+
+    // Método auxiliar por si lo necesitas en algún lado (buscar solo por usuario sin orden)
+    List<Reserva> findByUsuario_Id(Long usuarioId);
 }

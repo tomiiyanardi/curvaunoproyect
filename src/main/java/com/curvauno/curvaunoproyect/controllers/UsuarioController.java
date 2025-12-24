@@ -1,12 +1,16 @@
 package com.curvauno.curvaunoproyect.controllers;
 
+import com.curvauno.curvaunoproyect.entities.Reserva;
 import com.curvauno.curvaunoproyect.entities.Usuario;
+import com.curvauno.curvaunoproyect.repositories.ReservaRepository;
 import com.curvauno.curvaunoproyect.services.UsuarioServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -15,6 +19,9 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
 
     @Autowired
     private UsuarioServiceImpl usuarioService;
+
+    @Autowired
+    private ReservaRepository reservaRepository;
 
     // --- EDITAR USUARIO (ROL, NOMBRE, EMAIL) ---
     @Override
@@ -45,18 +52,23 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
         }
     }
 
-    // --- ELIMINAR USUARIO ---
-    @Override
+    // --- ELIMINAR USUARIO (Con lógica de Force) ---
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false, defaultValue = "false") boolean force) {
         try {
-            // Intentamos borrar
+            // Si viene el flag "force=true", borramos primero las reservas
+            if (force) {
+                List<Reserva> reservasDelUsuario = reservaRepository.findByUsuarioId(id);
+                reservaRepository.deleteAll(reservasDelUsuario);
+            }
+
+            // Intentamos borrar al usuario
             return ResponseEntity.status(HttpStatus.NO_CONTENT).body(usuarioService.delete(id));
 
         } catch (DataIntegrityViolationException e) {
-            // Este error salta si el usuario tiene Reservas asociadas (Foreign Key)
+            // Si falla por claves foráneas (tiene reservas) y no se forzó, devolvemos 409 Conflict con mensaje específico
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("{\"error\":\"No se puede eliminar: El usuario tiene reservas o historial asociado.\"}");
+                    .body("{\"error\":\"CONFLICTO_RESERVAS\"}");
 
         } catch (Exception e) {
             e.printStackTrace();
