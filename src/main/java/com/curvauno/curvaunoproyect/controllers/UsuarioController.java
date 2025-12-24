@@ -50,8 +50,7 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
         }
     }
 
-    // --- ELIMINAR USUARIO (Con lógica de Force) ---
-    @Override
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false, defaultValue = "false") boolean force) {
         try {
