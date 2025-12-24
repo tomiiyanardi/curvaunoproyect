@@ -145,7 +145,7 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
     @Override
     public List<Reserva> obtenerReservasPorUsuario(Long idUsuario) {
-        return reservaRepository.findByUsuario_IdOrderByFechaTurnoInicioDesc(idUsuario);
+        return reservaRepository.findByUsuarioIdOrderByFechaTurnoInicioDesc(idUsuario);
     }
 
     @Override

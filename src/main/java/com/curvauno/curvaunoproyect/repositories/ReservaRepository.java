@@ -10,17 +10,16 @@ import java.util.List;
 @Repository
 public interface ReservaRepository extends BaseRepository<Reserva, Long> {
 
-    // Método existente para disponibilidad (verificar choques)
+    // Método existente para disponibilidad
     List<Reserva> findByDetalles_Butaca_IdAndEstadoNot(Long butacaId, EstadoReserva estado);
 
-    // --- CORRECCIÓN AQUÍ ---
-    // Agregamos el guion bajo "_" entre Usuario e Id (findByUsuario_Id...)
-    // Esto fuerza a JPA a buscar dentro del objeto Usuario.
-    List<Reserva> findByUsuario_IdOrderByFechaTurnoInicioDesc(Long usuarioId);
+    // --- SIN GUIONES BAJOS (Como lo pediste) ---
+    // Spring Data JPA intentará resolver "UsuarioId" como la propiedad "id" dentro de "usuario"
+    List<Reserva> findByUsuarioIdOrderByFechaTurnoInicioDesc(Long usuarioId);
 
-    // Para el panel de admin (filtro por fechas)
+    // Para el panel de admin
     List<Reserva> findByFechaTurnoInicioBetweenOrderByFechaTurnoInicioAsc(LocalDateTime start, LocalDateTime end);
 
-    // Método auxiliar por si lo necesitas en algún lado (buscar solo por usuario sin orden)
-    List<Reserva> findByUsuario_Id(Long usuarioId);
+    // Método necesario para el borrado en cascada del UsuarioController
+    List<Reserva> findByUsuarioId(Long usuarioId);
 }

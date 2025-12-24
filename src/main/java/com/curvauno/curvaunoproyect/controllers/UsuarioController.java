@@ -23,7 +23,7 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
     @Autowired
     private ReservaRepository reservaRepository;
 
-    // --- EDITAR USUARIO (ROL, NOMBRE, EMAIL) ---
+    // --- EDITAR USUARIO ---
     @Override
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Usuario usuarioActualizado) {
@@ -42,8 +42,6 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
                 usuarioExistente.setRol(usuarioActualizado.getRol());
             }
 
-            // NO tocamos la contraseña (se mantiene la vieja)
-
             return ResponseEntity.status(HttpStatus.OK).body(usuarioService.update(id, usuarioExistente));
 
         } catch (Exception e) {
@@ -53,11 +51,13 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
     }
 
     // --- ELIMINAR USUARIO (Con lógica de Force) ---
+    @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false, defaultValue = "false") boolean force) {
         try {
             // Si viene el flag "force=true", borramos primero las reservas
             if (force) {
+                // Aquí usamos el método sin guion bajo que definimos en el repositorio
                 List<Reserva> reservasDelUsuario = reservaRepository.findByUsuarioId(id);
                 reservaRepository.deleteAll(reservasDelUsuario);
             }
@@ -66,7 +66,7 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
             return ResponseEntity.status(HttpStatus.NO_CONTENT).body(usuarioService.delete(id));
 
         } catch (DataIntegrityViolationException e) {
-            // Si falla por claves foráneas (tiene reservas) y no se forzó, devolvemos 409 Conflict con mensaje específico
+            // Si falla por claves foráneas (tiene reservas) y no se forzó
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("{\"error\":\"CONFLICTO_RESERVAS\"}");
 
