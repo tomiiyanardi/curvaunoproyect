@@ -24,7 +24,7 @@ public class MercadoPagoService {
 
     // URL de tu Frontend en producción (Vercel)
     // Apuntamos a /reservar para que el useEffect de React detecte el pago y muestre el modal.
-    private static final String URL_FRONTEND_EXITO = "https://curva-uno-front.vercel.app/reservar";
+    private static final String URL_FRONTEND_EXITO = "https://curvauno.ar/reservar";
 
     public String crearPreferencia(Reserva reserva) {
         try {
