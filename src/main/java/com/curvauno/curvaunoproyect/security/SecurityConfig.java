@@ -35,18 +35,17 @@ public class SecurityConfig {
                         // Endpoints Públicos
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // Permitir GET a butacas y configuración para ver disponibilidad y torneos sin loguearse
+                        // Permitir GET a butacas y configuración para ver disponibilidad y torneos sin
+                        // loguearse
                         .requestMatchers(HttpMethod.GET, "/api/butacas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/butacas").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/configuracion/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/configuracion").permitAll()
 
                         // Todo lo demás requiere login
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
                 .sessionManagement(sess -> sess
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         http.headers(headers -> headers.frameOptions(frame -> frame.disable()));
@@ -58,9 +57,13 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 1. Orígenes permitidos (Localhost y Producción)
-        // IMPORTANTE: Cambia "https://mi-frontend.vercel.app" por la URL real de tu frontend
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://localhost:5173", "https://mi-frontend.vercel.app"));
+        // 1. Orígenes permitidos (Localhost y Producción - Vercel / Dominios propios)
+        configuration.setAllowedOrigins(Arrays.asList(
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "https://www.curvauno.ar",
+                "https://curvauno.ar",
+                "https://curva-uno-front.vercel.app"));
 
         // 2. Permitir TODOS los métodos HTTP (GET, POST, OPTIONS, etc.)
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
@@ -68,7 +71,7 @@ public class SecurityConfig {
         // 3. Permitir TODAS las cabeceras (Authorization, Content-Type, etc.)
         configuration.setAllowedHeaders(List.of("*"));
 
-        // 4. Permitir credenciales (Cookies, Auth Headers)
+        // 4. Permitir credenciales (Cookies, Auth Headers para el JWT)
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
