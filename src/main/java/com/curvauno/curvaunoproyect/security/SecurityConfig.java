@@ -13,7 +13,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays; // Importante
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -34,14 +34,12 @@ public class SecurityConfig {
 
                         // Endpoints Públicos
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/h2-console/**").permitAll()
 
-                        // Permitir GET a butacas para ver disponibilidad sin loguearse
+                        // Permitir GET a butacas y configuración para ver disponibilidad y torneos sin loguearse
                         .requestMatchers(HttpMethod.GET, "/api/butacas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/butacas").permitAll()
-
-                        // Webhooks de Mercado Pago
-                        .requestMatchers("/api/pagos/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/configuracion/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/configuracion").permitAll()
 
                         // Todo lo demás requiere login
                         .anyRequest().authenticated()
@@ -60,8 +58,9 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 1. Permitir cualquier origen (Vercel, Localhost, etc.)
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        // 1. Orígenes permitidos (Localhost y Producción)
+        // IMPORTANTE: Cambia "https://mi-frontend.vercel.app" por la URL real de tu frontend
+        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://localhost:5173", "https://mi-frontend.vercel.app"));
 
         // 2. Permitir TODOS los métodos HTTP (GET, POST, OPTIONS, etc.)
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));

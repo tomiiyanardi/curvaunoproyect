@@ -1,23 +1,17 @@
 package com.curvauno.curvaunoproyect.services;
 
 import com.curvauno.curvaunoproyect.dtos.ReservaRequest;
-import com.curvauno.curvaunoproyect.entities.Butaca;
-import com.curvauno.curvaunoproyect.entities.DetalleReserva;
-import com.curvauno.curvaunoproyect.entities.Reserva;
-import com.curvauno.curvaunoproyect.entities.Usuario;
+import com.curvauno.curvaunoproyect.entities.*;
 import com.curvauno.curvaunoproyect.enums.EstadoReserva;
+import com.curvauno.curvaunoproyect.enums.Rol;
 import com.curvauno.curvaunoproyect.enums.TipoReserva;
-import com.curvauno.curvaunoproyect.repositories.BaseRepository;
-import com.curvauno.curvaunoproyect.repositories.ButacaRepository;
-import com.curvauno.curvaunoproyect.repositories.ReservaRepository;
-import com.curvauno.curvaunoproyect.repositories.UsuarioRepository;
+import com.curvauno.curvaunoproyect.repositories.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +24,10 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
     private UsuarioRepository usuarioRepository;
     @Autowired
     private ButacaRepository butacaRepository;
+    @Autowired
+    private ConfiguracionRepository configuracionRepository;
+    @Autowired
+    private EmailService emailService;
 
     public ReservaServiceImpl(BaseRepository<Reserva, Long> baseRepository) {
         super(baseRepository);
@@ -39,7 +37,6 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
     @Transactional
     public Reserva crearReservaDesdeRequest(ReservaRequest request) throws Exception {
 
-        // 1. Validar y Buscar Usuario
         if (request.getUsuario() == null || request.getUsuario().getId() == null) {
             throw new Exception("El usuario es obligatorio");
         }
@@ -47,21 +44,61 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
         Usuario usuario = usuarioRepository.findById(request.getUsuario().getId())
                 .orElseThrow(() -> new Exception("Usuario no encontrado ID: " + request.getUsuario().getId()));
 
-        // 2. Instanciar Reserva
+        boolean esAdmin = usuario.getRol() == Rol.ADMIN;
+
+        // =========================================================
+        // 🛡️ INICIO ESCUDO ANTI-SPAM (Solo afecta a Pilotos)
+        // =========================================================
+        if (!esAdmin) {
+
+            // REGLA 1: Máximo 2 reservas pendientes de pago
+            List<Reserva> pendientes = reservaRepository.findByUsuarioIdAndEstado(usuario.getId(), EstadoReserva.PENDIENTE_PAGO);
+            if (pendientes.size() >= 3) {
+                throw new Exception("ANTI-SPAM: Ya tienes 3 reservas pendientes de pago. Envía el comprobante por WhatsApp para que sean aprobadas antes de hacer nuevas reservas.");
+            }
+
+            // REGLA 2: Tiempo de espera entre reservas
+            java.util.Optional<Reserva> ultimaReserva = reservaRepository.findFirstByUsuarioIdOrderByFechaCreacionDesc(usuario.getId());
+            if (ultimaReserva.isPresent()) {
+                LocalDateTime limiteTiempo = ultimaReserva.get().getFechaCreacion().plusMinutes(10);
+                if (LocalDateTime.now().isBefore(limiteTiempo)) {
+                    long minutosRestantes = java.time.temporal.ChronoUnit.MINUTES.between(LocalDateTime.now(), limiteTiempo);
+                    throw new Exception("ANTI-SPAM: Por seguridad, debes esperar " + (minutosRestantes + 1) + " minuto/s para hacer otra reserva.");
+                }
+            }
+        }
+        // =========================================================
+        // FIN ESCUDO ANTI-SPAM
+        // =========================================================
+
         Reserva nuevaReserva = new Reserva();
         nuevaReserva.setFechaTurnoInicio(request.getFechaTurnoInicio());
         nuevaReserva.setDuracionHoras(request.getDuracionHoras());
         nuevaReserva.setUsuario(usuario);
-
-        // Valores por defecto
-        nuevaReserva.setEstado(EstadoReserva.PENDIENTE_PAGO);
         nuevaReserva.setTipo(TipoReserva.INDIVIDUAL_O_MEZCLADA);
         nuevaReserva.setFechaCreacion(LocalDateTime.now());
-        nuevaReserva.setReprogramada(false); // Inicializamos en false
+        nuevaReserva.setReprogramada(false);
 
-        // 3. Procesar Detalles
+        nuevaReserva.setEstado(esAdmin ? EstadoReserva.CONFIRMADA_SENA : EstadoReserva.PENDIENTE_PAGO);
+
+        // Traer precios desde BD
+        BigDecimal precioBase = BigDecimal.ZERO;
+        BigDecimal seniaBase = BigDecimal.ZERO;
+        BigDecimal precioVip = BigDecimal.ZERO;
+        BigDecimal seniaVip = BigDecimal.ZERO;
+
+        if (!esAdmin) {
+            Configuracion config = configuracionRepository.findAll().stream().findFirst()
+                    .orElseThrow(() -> new Exception("Configuración de precios no encontrada."));
+            precioBase = config.getPrecioPorHoraBase();
+            seniaBase = config.getMontoSeniaPorButaca();
+            precioVip = config.getPrecioPorHoraVip() != null ? config.getPrecioPorHoraVip() : precioBase;
+            seniaVip = config.getMontoSeniaVip() != null ? config.getMontoSeniaVip() : seniaBase;
+        }
+
         List<DetalleReserva> detallesReales = new ArrayList<>();
         BigDecimal totalCalculado = BigDecimal.ZERO;
+        BigDecimal seniaCalculada = BigDecimal.ZERO;
 
         if (request.getDetalles() != null) {
             for (ReservaRequest.DetalleRequestDto detDto : request.getDetalles()) {
@@ -75,24 +112,42 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
                 DetalleReserva detalle = new DetalleReserva();
                 detalle.setButaca(butaca);
-                detalle.setPrecioUnitario(detDto.getPrecioUnitario());
 
-                totalCalculado = totalCalculado.add(detDto.getPrecioUnitario());
+                // VERIFICAMOS SI LA BUTACA ES VIP
+                boolean esButacaVip = butaca.getEsVip() != null && butaca.getEsVip();
+
+                // Aplicamos el precio que corresponda
+                BigDecimal precioAAplicar = esButacaVip ? precioVip : precioBase;
+                BigDecimal seniaAAplicar = esButacaVip ? seniaVip : seniaBase;
+
+                BigDecimal precioFinal = esAdmin ? BigDecimal.ZERO : precioAAplicar.multiply(new BigDecimal(request.getDuracionHoras()));
+                detalle.setPrecioUnitario(precioFinal);
+
+                totalCalculado = totalCalculado.add(precioFinal);
+                seniaCalculada = seniaCalculada.add(esAdmin ? BigDecimal.ZERO : seniaAAplicar);
+
                 detallesReales.add(detalle);
             }
         }
 
         nuevaReserva.setDetalles(detallesReales);
         nuevaReserva.setPrecioTotalPactado(totalCalculado);
-        nuevaReserva.setMontoSeniaPactado(totalCalculado);
+        nuevaReserva.setMontoSeniaPactado(seniaCalculada);
 
-        // 4. Guardar
-        return this.save(nuevaReserva);
+        Reserva reservaGuardada = this.save(nuevaReserva);
+
+        if (!esAdmin) {
+            java.util.concurrent.CompletableFuture.runAsync(() ->
+                    emailService.notificarNuevaReservaAdmin(reservaGuardada)
+            );
+        }
+
+        return reservaGuardada;
     }
 
     @Override
     @Transactional
-    public Reserva save(Reserva reserva) { // Quitamos throws Exception de la firma override estándar si BaseService no lo tiene, pero mantenemos try-catch interno
+    public Reserva save(Reserva reserva) {
         try {
             if (reserva.getFechaCreacion() == null) {
                 reserva.setFechaCreacion(LocalDateTime.now());
@@ -118,19 +173,13 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
                             continue;
                         }
 
-                        if (existente.getEstado() == EstadoReserva.PENDIENTE_PAGO) {
-                            LocalDateTime fechaRef = existente.getFechaCreacion();
-                            long minutosPasados = ChronoUnit.MINUTES.between(fechaRef, LocalDateTime.now());
-                            if (minutosPasados >= 5) continue;
-                        }
-
                         LocalDateTime inicioExistente = existente.getFechaTurnoInicio();
                         LocalDateTime finExistente = inicioExistente.plusHours(existente.getDuracionHoras());
 
                         boolean haySolapamiento = inicioSolicitado.isBefore(finExistente) && inicioExistente.isBefore(finSolicitado);
 
                         if (haySolapamiento) {
-                            throw new RuntimeException("CONFLICTO: La Butaca " + detalleNuevo.getButaca().getNombre() + " ya está ocupada en ese horario.");
+                            throw new RuntimeException("CONFLICTO: La Butaca " + detalleNuevo.getButaca().getNombre() + " ya está ocupada o en proceso de reserva en ese horario.");
                         }
                     }
                 }
@@ -138,7 +187,6 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
             return super.save(reserva);
 
         } catch (Exception e) {
-            // Convertimos Exception a RuntimeException para no romper la firma de BaseService.save si no declara checked exceptions
             throw new RuntimeException(e.getMessage());
         }
     }
@@ -157,15 +205,15 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
         if (reserva.getFechaTurnoInicio().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("No se pueden modificar reservas pasadas");
         }
-        if (reserva.getEstado() == EstadoReserva.CANCELADA) {
-            throw new RuntimeException("No se puede modificar una reserva cancelada");
+
+        if (reserva.getEstado() == EstadoReserva.CANCELADA || reserva.getEstado() == EstadoReserva.COMPLETADA) {
+            throw new RuntimeException("No se puede modificar una reserva cancelada o completada.");
         }
 
         if (nuevasButacasIds.size() != reserva.getDetalles().size()) {
             throw new RuntimeException("Debes seleccionar la misma cantidad de simuladores (" + reserva.getDetalles().size() + ")");
         }
 
-        // 2. VALIDAR DISPONIBILIDAD
         for (Long idButaca : nuevasButacasIds) {
             List<Reserva> conflictos = reservaRepository.findByDetalles_Butaca_IdAndEstadoNot(idButaca, EstadoReserva.CANCELADA);
 
@@ -179,26 +227,20 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
                 boolean choca = nuevaFecha.isBefore(fin) && inicio.isBefore(nuevoFin);
 
                 if (choca) {
-                    if (conflicto.getEstado() == EstadoReserva.PENDIENTE_PAGO) {
-                        long minutos = ChronoUnit.MINUTES.between(conflicto.getFechaCreacion(), LocalDateTime.now());
-                        if (minutos < 5) throw new RuntimeException("El simulador seleccionado está en proceso de pago por otro usuario.");
-                    } else {
-                        throw new RuntimeException("El simulador seleccionado ya está reservado en ese horario.");
-                    }
+                    throw new RuntimeException("El simulador seleccionado ya está ocupado en ese horario.");
                 }
             }
         }
 
-        // 3. ACTUALIZAR LA RESERVA
         reserva.setFechaTurnoInicio(nuevaFecha);
+        reserva.setReprogramada(true);
 
         List<DetalleReserva> nuevosDetalles = new ArrayList<>();
-        BigDecimal precioBase = reserva.getDetalles().get(0).getPrecioUnitario(); // Mantenemos precio original
+        BigDecimal precioBase = reserva.getDetalles().get(0).getPrecioUnitario();
 
         for (Long idButaca : nuevasButacasIds) {
             DetalleReserva det = new DetalleReserva();
 
-            // Buscamos la entidad Butaca real para asegurar integridad
             Butaca b = butacaRepository.findById(idButaca)
                     .orElseThrow(() -> new RuntimeException("Butaca no encontrada ID: " + idButaca));
 
@@ -210,6 +252,38 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
         reserva.getDetalles().clear();
         reserva.getDetalles().addAll(nuevosDetalles);
+
+        return reservaRepository.save(reserva);
+    }
+
+    // =========================================================
+    // 🏆 NUEVO: CONFIRMAR RESERVA Y OTORGAR PUNTOS/SELLOS
+    // =========================================================
+    @Transactional
+    public Reserva confirmarReserva(Long idReserva) throws Exception {
+        Reserva reserva = reservaRepository.findById(idReserva)
+                .orElseThrow(() -> new Exception("Reserva no encontrada"));
+
+        // Verificamos que la reserva esté pendiente antes de confirmar
+        if (reserva.getEstado() == EstadoReserva.PENDIENTE_PAGO) {
+            reserva.setEstado(EstadoReserva.CONFIRMADA_SENA);
+
+            Usuario usuario = reserva.getUsuario();
+
+            // 1. Asignar 15 puntos por cada butaca reservada
+            int cantidadButacas = reserva.getDetalles().size();
+            int puntosActuales = usuario.getPuntos() != null ? usuario.getPuntos() : 0;
+            usuario.setPuntos(puntosActuales + (cantidadButacas * 15));
+
+            // 2. Asignar 1 sello por la reserva en general
+            int sellosActuales = usuario.getSellos() != null ? usuario.getSellos() : 0;
+            usuario.setSellos(sellosActuales + 1);
+
+            // Guardamos el usuario con sus nuevas estadísticas
+            usuarioRepository.save(usuario);
+        } else {
+            throw new Exception("La reserva no se encuentra en estado Pendiente de Pago.");
+        }
 
         return reservaRepository.save(reserva);
     }

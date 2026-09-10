@@ -14,13 +14,19 @@ import java.math.BigDecimal;
 @Component
 public class DataLoader implements CommandLineRunner {
 
-    @Autowired private UsuarioRepository usuarioRepository;
-    @Autowired private ButacaRepository butacaRepository;
-    @Autowired private ConfiguracionRepository configuracionRepository;
-    @Autowired private HorarioDiaRepository horarioDiaRepository;
-    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+    @Autowired
+    private ButacaRepository butacaRepository;
+    @Autowired
+    private ConfiguracionRepository configuracionRepository;
+    @Autowired
+    private HorarioDiaRepository horarioDiaRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
-    // Lee la variable de entorno de Railway. Si no existe, usa "admin123" por seguridad en local.
+    // Lee la variable de entorno de Railway. Si no existe, usa "admin123" por
+    // seguridad en local.
     @Value("${ADMIN_PASSWORD:admin123}")
     private String adminPassword;
 
@@ -28,24 +34,40 @@ public class DataLoader implements CommandLineRunner {
     public void run(String... args) throws Exception {
         System.out.println("--- INICIANDO CARGA DE DATOS MAESTROS ---");
 
-        // 1. CONFIGURACIÓN INICIAL (Precios)
+        // 1. CONFIGURACIÓN INICIAL (Precios Normales y VIP)
         if (configuracionRepository.count() == 0) {
             Configuracion config = new Configuracion();
-            config.setPrecioPorHoraBase(new BigDecimal("5000.00"));
-            config.setMontoSeniaPorButaca(new BigDecimal("2000.00"));
+            // Precios Normales
+            config.setPrecioPorHoraBase(new BigDecimal("8000.00"));
+            config.setMontoSeniaPorButaca(new BigDecimal("4000.00"));
+            // Precios VIP por defecto
+            config.setPrecioPorHoraVip(new BigDecimal("10000.00"));
+            config.setMontoSeniaVip(new BigDecimal("5000.00"));
+
             configuracionRepository.save(config);
-            System.out.println(">>> Configuración inicial creada.");
+            System.out.println(">>> Configuración inicial con precios VIP creada.");
         }
 
-        // 2. INVENTARIO (Las 6 Butacas)
-        // Esto SÍ debe estar, porque si no hay butacas, nadie puede reservar.
+        // 2. INVENTARIO (6 Butacas Normales + 2 VIPs)
         if (butacaRepository.count() == 0) {
-            System.out.println(">>> Creando flota de 6 simuladores...");
-            for (int i = 1; i <= 6; i++) {
+            System.out.println(">>> Creando flota de 6 simuladores normales y 2 VIPs...");
+
+            // Creación de 6 Simuladores Normales
+            for (int i = 1; i <= 5; i++) {
                 Butaca b = new Butaca();
                 b.setNombre("Simulador " + i);
                 b.setActivo(true);
+                b.setEsVip(false); // Normal
                 butacaRepository.save(b);
+            }
+
+            // Creación de 2 Simuladores VIP (Moza)
+            for (int i = 1; i <= 3; i++) {
+                Butaca bVip = new Butaca();
+                bVip.setNombre("Simulador VIP (Moza) " + i);
+                bVip.setActivo(true);
+                bVip.setEsVip(true); // VIP
+                butacaRepository.save(bVip);
             }
         }
 
@@ -71,7 +93,7 @@ public class DataLoader implements CommandLineRunner {
 
         // 4. HORARIOS SEMANALES (Calendario base)
         if (horarioDiaRepository.count() == 0) {
-            String[] dias = {"LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO"};
+            String[] dias = { "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO" };
 
             for (int i = 0; i < dias.length; i++) {
                 HorarioDia h = new HorarioDia();
@@ -84,18 +106,15 @@ public class DataLoader implements CommandLineRunner {
                     h.setAbierto(false);
                     h.setHoraApertura("00:00");
                     h.setHoraCierre("00:00");
-                }
-                else if (diaNumero >= 2 && diaNumero <= 4) { // Mar-Jue
+                } else if (diaNumero >= 2 && diaNumero <= 4) { // Mar-Jue
                     h.setAbierto(true);
                     h.setHoraApertura("19:00");
                     h.setHoraCierre("23:00");
-                }
-                else if (diaNumero >= 5 && diaNumero <= 6) { // Vie-Sab
+                } else if (diaNumero >= 5 && diaNumero <= 6) { // Vie-Sab
                     h.setAbierto(true);
                     h.setHoraApertura("18:00");
                     h.setHoraCierre("00:00");
-                }
-                else if (diaNumero == 7) { // Domingo
+                } else if (diaNumero == 7) { // Domingo
                     h.setAbierto(true);
                     h.setHoraApertura("16:00");
                     h.setHoraCierre("23:00");

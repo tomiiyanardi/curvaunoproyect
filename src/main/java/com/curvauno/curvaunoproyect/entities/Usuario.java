@@ -21,6 +21,15 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class Usuario extends BaseEntity implements UserDetails {
 
+    @Column(name = "telefono")
+    private String telefono;
+
+    @Column(name = "puntos", columnDefinition = "integer default 0")
+    private Integer puntos = 0;
+
+    @Column(name = "sellos", columnDefinition = "integer default 0")
+    private Integer sellos = 0;
+
     @Column(unique = true, nullable = false)
     private String email;
 

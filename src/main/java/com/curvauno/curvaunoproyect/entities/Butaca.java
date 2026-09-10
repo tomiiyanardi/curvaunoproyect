@@ -13,4 +13,7 @@ public class Butaca extends BaseEntity {
 
     private String nombre;
     private Boolean activo;
+
+    @Column(name = "es_vip")
+    private Boolean esVip = false;
 }

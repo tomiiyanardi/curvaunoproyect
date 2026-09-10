@@ -16,4 +16,5 @@ public class ButacaStatusDto {
     private BigDecimal precioBase;
     private boolean disponible; // true = verde, false = rojo/gris
     private String motivo; // "Reservada", "En proceso de pago", etc.
+    private boolean esVip;
 }

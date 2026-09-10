@@ -24,9 +24,6 @@ public class Reserva extends BaseEntity {
     private BigDecimal precioTotalPactado;
     private BigDecimal montoSeniaPactado;
 
-    private String preferenciaMpId;
-
-    // --- NUEVO CAMPO: Bandera de reprogramación ---
     @Column(columnDefinition = "boolean default false")
     private boolean reprogramada = false;
 
@@ -42,15 +39,12 @@ public class Reserva extends BaseEntity {
     @JoinColumn(name = "fk_usuario")
     private Usuario usuario;
 
-    @OneToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "fk_pago", referencedColumnName = "id")
-    private Pago pago;
-
     @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetalleReserva> detalles = new ArrayList<>();
 
-    @Transient
-    private String urlPago;
+    // Opcional: Si quieres guardar notas que deje el admin (Ej: "Pagó en efectivo en el local")
+    @Column(length = 500)
+    private String notasAdmin;
 
     public void setDetalles(List<DetalleReserva> detalles) {
         this.detalles = detalles;

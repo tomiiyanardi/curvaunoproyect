@@ -36,15 +36,15 @@ public class ButacaServiceImpl extends BaseServiceImpl<Butaca, Long> implements 
         for (Butaca butaca : todasLasButacas) {
 
             // --- CORRECCIÓN IMPORTANTE: VERIFICAR SI ESTÁ ACTIVO ---
-            // Si el admin lo desactivó (Fuera de Servicio), lo marcamos como no disponible y saltamos
             if (butaca.getActivo() != null && !butaca.getActivo()) {
                 respuesta.add(ButacaStatusDto.builder()
                         .id(butaca.getId())
                         .nombre(butaca.getNombre())
                         .disponible(false)
-                        .motivo("Fuera de Servicio") // El frontend mostrará esto en rojo/gris
+                        .motivo("Fuera de Servicio")
+                        .esVip(butaca.getEsVip() != null && butaca.getEsVip()) // <-- MAPEO VIP
                         .build());
-                continue; // Pasamos a la siguiente butaca sin revisar reservas
+                continue;
             }
             // -------------------------------------------------------
 
@@ -84,6 +84,7 @@ public class ButacaServiceImpl extends BaseServiceImpl<Butaca, Long> implements 
                     .nombre(butaca.getNombre())
                     .disponible(!estaOcupada)
                     .motivo(motivo)
+                    .esVip(butaca.getEsVip() != null && butaca.getEsVip())
                     .build());
         }
 

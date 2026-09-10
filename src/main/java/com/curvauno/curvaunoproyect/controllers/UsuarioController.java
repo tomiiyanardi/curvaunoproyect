@@ -2,7 +2,7 @@ package com.curvauno.curvaunoproyect.controllers;
 
 import com.curvauno.curvaunoproyect.entities.Usuario;
 import com.curvauno.curvaunoproyect.services.UsuarioServiceImpl;
-import jakarta.servlet.http.HttpServletRequest; // <--- Import necesario
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,9 +39,27 @@ public class UsuarioController extends BaseControllerImpl<Usuario, UsuarioServic
         }
     }
 
+    // =========================================================
+    // 📱 NUEVO: ENDPOINT PARA ACTUALIZAR EL TELÉFONO
+    // =========================================================
+    @PutMapping("/{id}/telefono")
+    public ResponseEntity<?> actualizarTelefono(@PathVariable Long id, @RequestBody java.util.Map<String, String> requestData) {
+        try {
+            Usuario usuarioExistente = usuarioService.findById(id);
+            if (usuarioExistente == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("{\"error\":\"Usuario no encontrado\"}");
+            }
+            // Obtenemos el teléfono del JSON recibido y lo seteamos
+            usuarioExistente.setTelefono(requestData.get("telefono"));
+
+            return ResponseEntity.status(HttpStatus.OK).body(usuarioService.update(id, usuarioExistente));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"Error al actualizar teléfono: " + e.getMessage() + "\"}");
+        }
+    }
+
+
     // --- ELIMINAR USUARIO ---
-    // VOLVEMOS A PONER @Override y quitamos el argumento 'force' de la firma
-    // para que reemplace al del BaseController y no cause conflicto.
     @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
