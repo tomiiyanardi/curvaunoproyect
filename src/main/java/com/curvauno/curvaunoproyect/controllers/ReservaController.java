@@ -4,6 +4,8 @@ import com.curvauno.curvaunoproyect.dtos.ReservaRequest;
 import com.curvauno.curvaunoproyect.entities.Reserva;
 import com.curvauno.curvaunoproyect.services.ReservaService;
 import com.curvauno.curvaunoproyect.services.ReservaServiceImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,21 +22,21 @@ import java.util.Map;
 @RequestMapping(path = "api/reservas")
 public class ReservaController extends BaseControllerImpl<Reserva, ReservaServiceImpl> {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservaController.class);
+
     @Autowired
     private ReservaService reservaService;
 
-    // --- MÉTODO CREAR (LIMPIO DE MERCADO PAGO) ---
+    // --- MÉTODO CREAR ---
     @PostMapping("/crear")
     public ResponseEntity<?> crear(@RequestBody ReservaRequest request) {
+        log.info(">>> Solicitud recibida en POST /api/reservas/crear para usuario ID: {}",
+                (request.getUsuario() != null ? request.getUsuario().getId() : "null"));
         try {
-            // Se crea la reserva con la lógica del servicio (Admin=Costo0, Cliente=Normal)
             Reserva reservaGuardada = reservaService.crearReservaDesdeRequest(request);
-
-            // Ya no hay link de pago externo. El front se encarga del pop-up de transferencia.
             return ResponseEntity.status(HttpStatus.CREATED).body(reservaGuardada);
-
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error en POST /api/reservas/crear: ", e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"" + e.getMessage() + "\"}");
         }
     }
@@ -49,7 +51,7 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
         return ResponseEntity.ok(reservaService.obtenerReservasPorUsuario(id));
     }
 
-    // --- MÉTODO REPROGRAMAR (INTACTO) ---
+    // --- MÉTODO REPROGRAMAR ---
     @PutMapping("/{id}/reprogramar")
     public ResponseEntity<?> reprogramar(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
         try {
@@ -82,7 +84,7 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
             return ResponseEntity.ok(actualizada);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error en PUT /api/reservas/{}/reprogramar: ", id, e);
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }

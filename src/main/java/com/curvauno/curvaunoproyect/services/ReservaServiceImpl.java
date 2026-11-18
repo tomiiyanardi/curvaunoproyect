@@ -142,6 +142,7 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
 
         Reserva reservaGuardada = this.save(nuevaReserva);
 
+        // Solo notificar al admin si la reserva la hizo un piloto (no el admin mismo)
         if (!esAdmin) {
             String nombrePiloto = (usuario.getNombre() != null) ? usuario.getNombre() : "Usuario";
             String emailPiloto = (usuario.getEmail() != null) ? usuario.getEmail() : "";
@@ -156,6 +157,9 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
                     ? reservaGuardada.getMontoSeniaPactado()
                     : BigDecimal.ZERO;
 
+            log.info(">>> Disparando notificación por email para reserva ID: {} (Piloto: {})",
+                    reservaGuardada.getId(), emailPiloto);
+
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
                     emailService.notificarNuevaReservaAdmin(nombrePiloto, emailPiloto, fechaTurno, butacas, montoSenia);
@@ -163,6 +167,8 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
                     log.error("Error asíncrono ejecutando notificación de reserva por email: ", e);
                 }
             });
+        } else {
+            log.info(">>> Reserva ID: {} creada por ADMIN — se omite notificación por email.", reservaGuardada.getId());
         }
 
         return reservaGuardada;
