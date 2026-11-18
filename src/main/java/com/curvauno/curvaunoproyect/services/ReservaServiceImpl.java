@@ -12,11 +12,17 @@ import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implements ReservaService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReservaServiceImpl.class);
 
     @Autowired
     private ReservaRepository reservaRepository;
@@ -137,9 +143,26 @@ public class ReservaServiceImpl extends BaseServiceImpl<Reserva, Long> implement
         Reserva reservaGuardada = this.save(nuevaReserva);
 
         if (!esAdmin) {
-            java.util.concurrent.CompletableFuture.runAsync(() ->
-                    emailService.notificarNuevaReservaAdmin(reservaGuardada)
-            );
+            String nombrePiloto = (usuario.getNombre() != null) ? usuario.getNombre() : "Usuario";
+            String emailPiloto = (usuario.getEmail() != null) ? usuario.getEmail() : "";
+            String fechaTurno = (reservaGuardada.getFechaTurnoInicio() != null)
+                    ? reservaGuardada.getFechaTurnoInicio().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                    : "";
+            String butacas = detallesReales.stream()
+                    .filter(d -> d.getButaca() != null && d.getButaca().getNombre() != null)
+                    .map(d -> d.getButaca().getNombre())
+                    .collect(Collectors.joining(", "));
+            BigDecimal montoSenia = reservaGuardada.getMontoSeniaPactado() != null
+                    ? reservaGuardada.getMontoSeniaPactado()
+                    : BigDecimal.ZERO;
+
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    emailService.notificarNuevaReservaAdmin(nombrePiloto, emailPiloto, fechaTurno, butacas, montoSenia);
+                } catch (Exception e) {
+                    log.error("Error asíncrono ejecutando notificación de reserva por email: ", e);
+                }
+            });
         }
 
         return reservaGuardada;

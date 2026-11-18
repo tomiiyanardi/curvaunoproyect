@@ -3,15 +3,18 @@ package com.curvauno.curvaunoproyect.controllers;
 import com.curvauno.curvaunoproyect.entities.Reserva;
 import com.curvauno.curvaunoproyect.enums.EstadoReserva;
 import com.curvauno.curvaunoproyect.repositories.ReservaRepository;
+import com.curvauno.curvaunoproyect.services.EmailService;
 import com.curvauno.curvaunoproyect.services.ReservaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -24,6 +27,9 @@ public class AdminController {
     // NUEVO: Inyectamos el servicio para usar la lógica de los puntos
     @Autowired
     private ReservaService reservaService;
+
+    @Autowired
+    private EmailService emailService;
 
     // 1. OBTENER RESERVAS POR RANGO DE FECHAS
     @GetMapping("/reservas-rango")
@@ -57,6 +63,23 @@ public class AdminController {
             return ResponseEntity.ok(reservaConfirmada);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("{\"error\": \"" + e.getMessage() + "\"}");
+        }
+    }
+
+    // 4. TEST DE CONEXIÓN DE EMAIL
+    @GetMapping("/test-email")
+    public ResponseEntity<?> testEmail() {
+        try {
+            emailService.enviarEmailPrueba();
+            return ResponseEntity.ok(Map.of(
+                    "status", "OK",
+                    "mensaje", "Email de prueba enviado exitosamente a: " + emailService.getCorreoAdmin()
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "status", "ERROR",
+                    "mensaje", "Error al enviar email: " + e.getMessage()
+            ));
         }
     }
 }
