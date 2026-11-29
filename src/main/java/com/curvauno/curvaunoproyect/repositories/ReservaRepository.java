@@ -3,6 +3,8 @@ package com.curvauno.curvaunoproyect.repositories;
 import com.curvauno.curvaunoproyect.entities.Reserva;
 import com.curvauno.curvaunoproyect.enums.EstadoReserva;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,5 +29,13 @@ public interface ReservaRepository extends BaseRepository<Reserva, Long> {
     List<Reserva> findByUsuarioIdAndEstado(Long usuarioId, EstadoReserva estado);
 
     Optional<Reserva> findFirstByUsuarioIdOrderByFechaCreacionDesc(Long usuarioId);
+
+    Optional<Reserva> findFirstByUsuarioIdAndEstadoInAndFechaTurnoInicioAfterAndDeletedFalseOrderByFechaTurnoInicioAscIdAsc(
+            Long usuarioId, List<EstadoReserva> estados, LocalDateTime ahora);
+
+    List<Reserva> findByEstadoAndFechaTurnoInicioBefore(EstadoReserva estado, LocalDateTime ahora);
+
+    @Query("select r.usuario.id from Reserva r where r.id = :id")
+    Optional<Long> buscarTitular(@Param("id") Long id);
 
 }

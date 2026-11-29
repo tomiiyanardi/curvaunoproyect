@@ -2,6 +2,8 @@ package com.curvauno.curvaunoproyect.controllers;
 
 import com.curvauno.curvaunoproyect.dtos.ReservaRequest;
 import com.curvauno.curvaunoproyect.entities.Reserva;
+import com.curvauno.curvaunoproyect.entities.Usuario;
+import com.curvauno.curvaunoproyect.enums.Rol;
 import com.curvauno.curvaunoproyect.services.ReservaService;
 import com.curvauno.curvaunoproyect.services.ReservaServiceImpl;
 import org.slf4j.Logger;
@@ -11,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -29,7 +32,10 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
 
     // --- MÉTODO CREAR ---
     @PostMapping("/crear")
-    public ResponseEntity<?> crear(@RequestBody ReservaRequest request) {
+    public ResponseEntity<?> crear(@RequestBody ReservaRequest request, @AuthenticationPrincipal Usuario usuario) {
+        if (request.getUsuario() == null || !usuario.getId().equals(request.getUsuario().getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info(">>> Solicitud recibida en POST /api/reservas/crear para usuario ID: {}",
                 (request.getUsuario() != null ? request.getUsuario().getId() : "null"));
         try {
@@ -37,7 +43,8 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
             return ResponseEntity.status(HttpStatus.CREATED).body(reservaGuardada);
         } catch (Exception e) {
             log.error("Error en POST /api/reservas/crear: ", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\":\"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    e.getMessage() == null ? "No se pudo crear la reserva." : e.getMessage()));
         }
     }
 
@@ -47,13 +54,17 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
     }
 
     @GetMapping("/usuario/{id}")
-    public ResponseEntity<List<Reserva>> getReservasUsuario(@PathVariable Long id) {
+    public ResponseEntity<List<Reserva>> getReservasUsuario(@PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        if (!id.equals(usuario.getId()) && usuario.getRol() != Rol.ADMIN) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(reservaService.obtenerReservasPorUsuario(id));
     }
 
     // --- MÉTODO REPROGRAMAR ---
     @PutMapping("/{id}/reprogramar")
-    public ResponseEntity<?> reprogramar(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
+    public ResponseEntity<?> reprogramar(@PathVariable Long id, @RequestBody Map<String, Object> payload,
+                                         @AuthenticationPrincipal Usuario usuario) {
         try {
             Reserva reservaActual = reservaService.findById(id);
             if (reservaActual == null) {
@@ -63,23 +74,20 @@ public class ReservaController extends BaseControllerImpl<Reserva, ReservaServic
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             boolean esAdmin = auth.getAuthorities().stream()
                     .anyMatch(a -> a.getAuthority().equals("ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+            if (!esAdmin && !usuario.getId().equals(reservaActual.getUsuario().getId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
 
             if (!esAdmin && reservaActual.isReprogramada()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body("Ya has utilizado tu único cambio de fecha permitido. Contacta al administrador.");
             }
 
-            Long idUsuario = Long.parseLong(payload.get("idUsuario").toString());
             LocalDateTime nuevaFecha = LocalDateTime.parse(payload.get("nuevaFecha").toString());
             List<Integer> idsRaw = (List<Integer>) payload.get("nuevasButacasIds");
             List<Long> nuevasButacasIds = idsRaw.stream().map(Integer::longValue).toList();
 
-            Reserva actualizada = reservaService.reprogramarReserva(id, idUsuario, nuevaFecha, nuevasButacasIds);
-
-            if (!esAdmin) {
-                actualizada.setReprogramada(true);
-                reservaService.update(actualizada.getId(), actualizada);
-            }
+            Reserva actualizada = reservaService.reprogramarReserva(id, usuario.getId(), nuevaFecha, nuevasButacasIds);
 
             return ResponseEntity.ok(actualizada);
 

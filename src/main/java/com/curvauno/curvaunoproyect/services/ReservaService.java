@@ -14,6 +14,8 @@ public interface ReservaService extends BaseService<Reserva, Long> {
     List<Reserva> obtenerReservasPorUsuario(Long idUsuario);
 
     Reserva confirmarReserva(Long idReserva) throws Exception;
+    Reserva cancelarReserva(Long idReserva);
+    void completarReservaVencida(Long idReserva);
 
     // Agregado throws Exception para coincidir con la implementación
     Reserva reprogramarReserva(Long idReserva, Long idUsuario, LocalDateTime nuevaFecha, List<Long> nuevasButacasIds) throws Exception;

@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,32 +49,20 @@ public class ButacaServiceImpl extends BaseServiceImpl<Butaca, Long> implements 
 
             boolean estaOcupada = false;
             String motivo = "Disponible";
+            LocalDateTime finSolicitado = inicioSolicitado.plusHours(duracionHoras);
 
             List<Reserva> reservas = reservaRepository.findByDetalles_Butaca_IdAndEstadoNot(butaca.getId(), EstadoReserva.CANCELADA);
 
             for (Reserva existente : reservas) {
                 LocalDateTime inicioExistente = existente.getFechaTurnoInicio();
                 LocalDateTime finExistente = inicioExistente.plusHours(existente.getDuracionHoras());
-                LocalDateTime finSolicitado = inicioSolicitado.plusHours(duracionHoras);
 
                 boolean haySolapamiento = inicioSolicitado.isBefore(finExistente) && inicioExistente.isBefore(finSolicitado);
 
                 if (haySolapamiento) {
-                    if (existente.getEstado() == EstadoReserva.PENDIENTE_PAGO) {
-                        long minutos = ChronoUnit.MINUTES.between(existente.getFechaCreacion(), LocalDateTime.now());
-
-                        if (minutos >= 5) {
-                            continue;
-                        } else {
-                            estaOcupada = true;
-                            motivo = "En proceso de pago";
-                            break;
-                        }
-                    } else {
-                        estaOcupada = true;
-                        motivo = "Reservada";
-                        break;
-                    }
+                    estaOcupada = true;
+                    motivo = existente.getEstado() == EstadoReserva.PENDIENTE_PAGO ? "En proceso de pago" : "Reservada";
+                    break;
                 }
             }
 

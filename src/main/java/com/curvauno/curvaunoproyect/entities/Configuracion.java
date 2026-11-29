@@ -1,5 +1,6 @@
 package com.curvauno.curvaunoproyect.entities;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
@@ -13,9 +14,23 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 public class Configuracion extends BaseEntity {
 
+    public static final int PUNTOS_POR_BUTACA_PREDETERMINADOS = 15;
+
     private BigDecimal precioPorHoraBase;
     private BigDecimal montoSeniaPorButaca;
+    private Integer puntosPorButaca;
     private LocalDateTime ultimaActualizacion;
+
+    @JsonSetter("puntosPorButaca")
+    public void leerPuntosPorButaca(BigDecimal valor) {
+        if (valor == null) {
+            puntosPorButaca = null;
+            return;
+        }
+        int puntos = valor.intValueExact();
+        if (puntos < 0) throw new IllegalArgumentException("Los puntos por butaca deben ser mayores o iguales a cero.");
+        puntosPorButaca = puntos;
+    }
 
     // --- NUEVOS CAMPOS: MARKETING Y TORNEOS ---
 

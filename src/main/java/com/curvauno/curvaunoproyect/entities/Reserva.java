@@ -3,6 +3,7 @@ package com.curvauno.curvaunoproyect.entities;
 import com.curvauno.curvaunoproyect.enums.EstadoReserva;
 import com.curvauno.curvaunoproyect.enums.TipoReserva;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -23,6 +24,14 @@ public class Reserva extends BaseEntity {
 
     private BigDecimal precioTotalPactado;
     private BigDecimal montoSeniaPactado;
+    private BigDecimal descuentoPromocion;
+    private Long promocionId;
+
+    @Transient
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<Canje> canjes = List.of();
 
     @Column(columnDefinition = "boolean default false")
     private boolean reprogramada = false;

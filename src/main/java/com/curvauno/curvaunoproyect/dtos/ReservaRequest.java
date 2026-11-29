@@ -10,6 +10,7 @@ public class ReservaRequest {
 
     private LocalDateTime fechaTurnoInicio;
     private Integer duracionHoras;
+    private Long promocionId;
 
     private UsuarioDto usuario;
 

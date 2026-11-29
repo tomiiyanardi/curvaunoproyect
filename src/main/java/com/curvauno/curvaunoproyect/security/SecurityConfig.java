@@ -42,6 +42,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/configuracion/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/configuracion").permitAll()
 
+                        .requestMatchers(HttpMethod.GET, "/api/promocion").permitAll()
+                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                        .requestMatchers("/api/configuracion", "/api/configuracion/**", "/api/butacas", "/api/butacas/**").hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios/paged").hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios/{id}").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/usuarios/{id}/telefono").authenticated()
+                        .requestMatchers("/api/usuarios", "/api/usuarios/**").hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/reservas/crear").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/reservas/{id}/reprogramar").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/reservas/usuario/{id}").authenticated()
+                        .requestMatchers("/api/reservas", "/api/reservas/**").hasAuthority("ADMIN")
+
                         // Todo lo demás requiere login
                         .anyRequest().authenticated())
                 .sessionManagement(sess -> sess
